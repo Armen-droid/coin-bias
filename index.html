@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coin Bias</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a trader's instrument, terse and calm.
+   IDEA: a cockpit gauge that tilts left (drop) or right (rise).
+   PICTURE: one wide bias bar with the needle, red half and green half.
+   COLOUR and TYPE: white / near-black ground, red #e5484d down, green #12a26b up, amber only for squeeze; Inter Tight numbers.
+   LAYOUT: search on top, gauge, two fact columns, scanner list below. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbfa,#0f1113);--card:light-dark(#fff,#181b1f);--ink:light-dark(#15181c,#eef0f2);--mut:light-dark(#69707a,#959ca6);--line:light-dark(#e6e7e9,#2a2e34);--dn:#e5484d;--up:#12a26b;--sq:#e8a317}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 40px}
+h1{font:700 22px/1.1 "Inter Tight",sans-serif;margin:4px 0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+input{flex:1 1 160px;text-transform:uppercase}
+button{cursor:pointer;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--up);outline-offset:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.chip{min-height:34px;padding:0 12px;font-size:14px;font-weight:600;border-radius:99px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sym{font:700 24px/1 "Inter Tight",sans-serif}
+.px{font:500 18px "Inter Tight",sans-serif;white-space:nowrap}
+.mut{color:var(--mut);font-size:13px}
+.score{font:700 clamp(44px,12vw,64px)/1 "Inter Tight",sans-serif;margin:14px 0 2px}
+.band{font-weight:600}
+.gauge{position:relative;height:14px;border-radius:7px;margin:14px 0 4px;background:linear-gradient(90deg,var(--dn),color-mix(in srgb,var(--dn) 25%,var(--card)) 42%,var(--line) 50%,color-mix(in srgb,var(--up) 25%,var(--card)) 58%,var(--up))}
+.needle{position:absolute;top:-6px;width:4px;height:26px;margin-left:-2px;border-radius:2px;background:var(--ink);transition:left .5s}
+@media (prefers-reduced-motion:reduce){.needle{transition:none}}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.sq{display:inline-block;margin-top:10px;padding:4px 10px;border-radius:8px;background:color-mix(in srgb,var(--sq) 20%,var(--card));color:light-dark(#7a5200,#f2c45a);font-weight:600;font-size:14px}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.facts h3{margin:0 0 4px;font-size:14px}
+.facts ul{margin:0;padding-left:18px;font-size:15px}
+.dn h3{color:var(--dn)}.up h3{color:var(--up)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;font-size:13px;color:var(--mut)}
+.stats b{display:block;color:var(--ink);font:600 16px "Inter Tight",sans-serif;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;color:var(--mut);text-align:left;font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:9px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right}
+tbody tr{cursor:pointer}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .2s}
+details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.err{color:var(--dn)}
+@media(max-width:600px){.facts{grid-template-columns:minmax(0,1fr)}table{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Coin Bias</h1>
+<form class="row" id="f"><input id="q" placeholder="Coin, e.g. EVAA" autocomplete="off" autocapitalize="characters" aria-label="Coin"><button class="pri">Check</button><button type="button" id="scanBtn">Scan pumped</button></form>
+<div class="chips" id="recent"></div>
+<div id="out"></div>
+<div id="scan"></div>
+<details><summary>What the score means</summary>
+<p>−100 means the evidence favours a drop, 0 means no edge, +100 means it favours a rise. It only works on coins that have pumped (at least 1.4× their 7-day low); on other coins it shows n/a. It is built from funding, top traders' long share, the size of the run-up, the volume spike and whether a lower high has formed.</p>
+<p>Test on 115 pumped Binance perps (Nov–Dec 2026, coins not used to build the score): scores of +40 or more were followed by +10% before −10% in 72% of cases. Scores from −15 to −40 were followed by −10% first in 56%. Below −40 it is noisy. ⚠ Squeeze means the coin has no lower high yet and price and open interest both rose over 6h; a +25% wick within 3 days then followed 41–46% of the time, against 24–36% without the flag. It tilts the odds; it is not a signal. The decision is yours.</p>
+</details>
+</main>
+<script>
+{
+const B = "https://fapi.binance.com", H = 3600000, PUMPED = Math.log(1.4);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const get = async p => { const r = await fetch(B + p); if (!r.ok) throw new Error(r.status + " " + p.split("?")[0]); return r.json(); };
+const ytime = ms => new Date(ms).toLocaleString("en-GB", {timeZone: "Asia/Yerevan", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"});
+const fmtPx = p => p >= 100 ? p.toFixed(2) : p >= 1 ? p.toFixed(4) : p.toPrecision(4);
+const pct = (x, d = 0) => (x > 0 ? "+" : "") + (100 * x).toFixed(d) + "%";
+
+// ---- engine (same rules as bias.py) ----
+function align(kl, oi, gls, tpos, fund) {
+  const t = kl.map(k => +k[0]);
+  const o = {t, h: kl.map(k => +k[2]), l: kl.map(k => +k[3]), c: kl.map(k => +k[4]), qv: kl.map(k => +k[7]), tbq: kl.map(k => +k[10])};
+  const snap = (rows, key) => { const m = new Map((rows || []).map(r => [+r.timestamp, +r[key]])); return t.map(ti => m.has(ti + H) ? m.get(ti + H) : null); };
+  o.oi = snap(oi, "sumOpenInterest"); o.gl = snap(gls, "longAccount"); o.tl = snap(tpos, "longAccount");
+  const fr = (fund || []).map(f => [+f.fundingTime, +f.fundingRate]).sort((a, b) => a[0] - b[0]);
+  let j = -1; o.fund = t.map(ti => {
+    while (j + 1 < fr.length && fr[j + 1][0] <= ti + H) j++;
+    if (j < 0) return null;
+    let iv = j > 0 ? (fr[j][0] - fr[j - 1][0]) / H : 8; iv = Math.min(Math.max(Math.round(iv), 1), 8);
+    return fr[j][1] * 24 / iv * 365;
+  });
+  return o;
+}
+const chg = (a, i, k) => (i - k < 0 || a[i] == null || a[i - k] == null || a[i - k] <= 0) ? null : Math.log(a[i] / a[i - k]);
+const sum = (a, x, y) => a.slice(x, y).reduce((s, v) => s + v, 0);
+function features(o, i) {
+  const {c, h, l} = o; if (i < 168) return null;
+  const f = {}, low7 = Math.min(...l.slice(i - 168, i + 1));
+  let pk = i - 120; for (let j = i - 120; j <= i; j++) if (h[j] > h[pk]) pk = j;
+  f.ext = Math.log(c[i] / low7); f.dd = Math.log(c[i] / h[pk]); f.pk_age = i - pk;
+  f.r6 = Math.log(c[i] / c[i - 6]); f.r24 = Math.log(c[i] / c[i - 24]);
+  f.oi6 = chg(o.oi, i, 6); f.oi24 = chg(o.oi, i, 24); f.fund = o.fund[i];
+  f.gl = o.gl[i] == null ? null : o.gl[i] - .5; f.tl = o.tl[i] == null ? null : o.tl[i] - .5;
+  const v24 = sum(o.qv, i - 23, i + 1), v7 = sum(o.qv, i - 167, i + 1) / 7;
+  f.vol = v24 && v7 ? Math.log(v24 / v7) : null;
+  const lh = Math.max(...h.slice(i - 11, i + 1));
+  f.lh = f.pk_age >= 12 && lh <= h[pk] * .97 ? 1 : 0;
+  return f;
+}
+const SIG = [["fund", -1.386, .984, 1, .30], ["tl", -.014, .146, 1, .25], ["ext", .357, .947, -1, .20], ["vol", -1.323, 1.613, -1, .15], ["lh", 0, 1, -1, .10]];
+const text = (k, v) => ({fund: `funding ${pct(v)}/yr`, tl: `top traders ${(100 * (v + .5)).toFixed(0)}% long`, ext: `up ${Math.exp(v).toFixed(1)}x from 7-day low`,
+  vol: `24h volume ${Math.exp(v).toFixed(1)}x weekly avg`, lh: v ? "lower high formed" : "no lower high yet"})[k];
+function score(f) {
+  let tot = 0, ws = 0; const parts = [];
+  for (const [k, lo, hi, sg, w] of SIG) {
+    const v = f[k]; if (v == null) continue;
+    let s = Math.max(-1, Math.min(1, 2 * (v - lo) / (hi - lo) - 1)) * sg;
+    if (k === "lh") s = v ? -1 : 0;
+    tot += w * s; ws += w; parts.push([w * s, text(k, v)]);
+  }
+  const sc = ws ? Math.round(100 * tot / ws) : 0, pumped = f.ext >= PUMPED;
+  const squeeze = pumped && !f.lh && (f.r6 || 0) > 0 && (f.oi6 || 0) > 0;
+  parts.sort((a, b) => a[0] - b[0]);
+  return {score: sc, pumped, squeeze, down: parts.filter(p => p[0] < -.02).slice(0, 3).map(p => p[1]),
+    up: parts.filter(p => p[0] > .02).reverse().slice(0, 3).map(p => p[1])};
+}
+const band = (sc, p) => !p ? "Not pumped: no tested edge" : sc <= -15 ? "Leans down" : sc >= 40 ? "Leans up (strong)" : sc >= 15 ? "Leans up" : "No edge";
+
+// ---- data ----
+let SYMS = null;
+async function symbols() {
+  if (!SYMS) { const ex = await get("/fapi/v1/exchangeInfo");
+    SYMS = ex.symbols.filter(s => s.quoteAsset === "USDT" && s.contractType === "PERPETUAL" && s.status === "TRADING").map(s => s.symbol); }
+  return SYMS;
+}
+async function resolve(q) {
+  q = q.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/USDT$/, ""); const L = await symbols();
+  for (const s of [q + "USDT", "1000" + q + "USDT", "1000000" + q + "USDT"]) if (L.includes(s)) return s;
+  throw new Error(`${q} is not a Binance USDT perpetual`);
+}
+async function analyze(s) {
+  const now = Date.now(), ps = ["/fapi/v1/klines?symbol=" + s + "&interval=1h&limit=200",
+    "/futures/data/openInterestHist?symbol=" + s + "&period=1h&limit=200", "/futures/data/globalLongShortAccountRatio?symbol=" + s + "&period=1h&limit=200",
+    "/futures/data/topLongShortPositionRatio?symbol=" + s + "&period=1h&limit=200", "/fapi/v1/fundingRate?symbol=" + s + "&limit=100&startTime=" + (now - 10 * 86400000)];
+  let [kl, oi, gls, tpos, fund] = await Promise.all(ps.map(get));
+  if (kl.length && +kl[kl.length - 1][6] > now) kl = kl.slice(0, -1);
+  const o = align(kl, oi, gls, tpos, fund), i = kl.length - 1, f = features(o, i);
+  if (!f) throw new Error(s + ": listed less than 7 days ago, not enough history");
+  return {sym: s, price: o.c[i], at: o.t[i] + H, f, r24: f.r24, oi24: f.oi24, ...score(f)};
+}
+
+// ---- UI ----
+const color = r => !r.pumped ? "var(--mut)" : r.score <= -15 ? "var(--dn)" : r.score >= 15 ? "var(--up)" : "var(--ink)";
+function card(r) {
+  const sc = r.pumped ? (r.score > 0 ? "+" : "") + r.score : "n/a", left = r.pumped ? 50 + r.score / 2 : 50;
+  const li = a => a.length ? a.map(x => `<li>${esc(x)}</li>`).join("") : "<li>nothing notable</li>";
+  return `<div class="card"><div class="top"><span class="sym">${esc(r.sym.replace(/USDT$/, ""))}</span><span class="px">$${fmtPx(r.price)}</span></div>
+  <div class="mut">Last closed 1h candle, ${esc(ytime(r.at))} Yerevan</div>
+  <div class="score" style="color:${color(r)}">${sc}</div><div class="band">${band(r.score, r.pumped)}</div>
+  <div class="gauge"><div class="needle" style="left:${left}%"></div></div><div class="scale"><span>−100 drop</span><span>0</span><span>rise +100</span></div>
+  ${r.squeeze ? '<div class="sq">⚠ Squeeze risk: no lower high, price and OI rising</div>' : ""}
+  <div class="facts"><div class="dn"><h3>For a drop</h3><ul>${li(r.down)}</ul></div><div class="up"><h3>For a rise</h3><ul>${li(r.up)}</ul></div></div>
+  <div class="stats"><div>24h<b>${pct(Math.exp(r.r24) - 1, 1)}</b></div><div>Funding/yr<b>${r.f.fund == null ? "–" : pct(r.f.fund)}</b></div><div>OI 24h<b>${r.oi24 == null ? "–" : pct(Math.exp(r.oi24) - 1, 1)}</b></div></div></div>`;
+}
+let recent = []; try { recent = JSON.parse(localStorage.getItem("recent") || "[]"); } catch (e) {}
+function drawRecent() {
+  $("recent").innerHTML = recent.map(s => `<button class="chip" data-s="${esc(s)}">${esc(s)}</button>`).join("");
+}
+async function check(q) {
+  $("out").innerHTML = '<div class="card mut">Loading…</div>';
+  try {
+    const s = await resolve(q), r = await analyze(s), short = s.replace(/USDT$/, "");
+    recent = [short, ...recent.filter(x => x !== short)].slice(0, 8);
+    try { localStorage.setItem("recent", JSON.stringify(recent)); } catch (e) {}
+    drawRecent(); $("out").innerHTML = card(r); shown = short.replace(/[^A-Za-z0-9]/g, ""); location.hash = shown;
+  } catch (e) { $("out").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+async function pool(items, n, fn, tick) {
+  const res = []; let k = 0, done = 0;
+  await Promise.all(Array.from({length: n}, async () => { while (k < items.length) { const it = items[k++];
+    try { res.push(await fn(it)); } catch (e) {} tick(++done, items.length); } }));
+  return res;
+}
+async function scan() {
+  const box = $("scan");
+  box.innerHTML = '<div class="card"><div id="st">Step 1 of 2: finding pumped coins…</div><div class="bar"><i id="pb"></i></div></div>';
+  const prog = (a, b) => { $("pb").style.width = (100 * a / b) + "%"; };
+  try {
+    const L = await symbols();
+    const daily = await pool(L, 10, async s => { const k = await get("/fapi/v1/klines?symbol=" + s + "&interval=1d&limit=8");
+      return [s, +k[k.length - 1][4] / Math.min(...k.map(x => +x[3]))]; }, prog);
+    const cand = daily.filter(d => d[1] >= 1.35).map(d => d[0]);
+    $("st").textContent = `Step 2 of 2: scoring ${cand.length} pumped coins…`; prog(0, 1);
+    const rs = (await pool(cand, 5, analyze, prog)).filter(r => r.pumped).sort((a, b) => a.score - b.score);
+    box.innerHTML = `<div class="card"><div class="top"><b>Pumped coins (${rs.length})</b><span class="mut">${esc(ytime(Date.now()))} Yerevan</span></div>
+    <p class="mut" style="margin:4px 0 8px">Sorted from most drop-leaning. Tap a coin for details.</p>
+    <table><thead><tr><th>Coin</th><th class="n">Score</th><th>Bias</th><th class="n">From 7d low</th></tr></thead><tbody>${rs.map(r =>
+      `<tr data-s="${esc(r.sym.replace(/USDT$/, ""))}"><td><b>${esc(r.sym.replace(/USDT$/, ""))}</b>${r.squeeze ? " ⚠" : ""}</td><td class="n" style="color:${color(r)};font-weight:700">${r.score > 0 ? "+" : ""}${r.score}</td><td>${band(r.score, true)}</td><td class="n">${Math.exp(r.f.ext).toFixed(1)}x</td></tr>`).join("")}</tbody></table></div>`;
+  } catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+$("f").addEventListener("submit", e => { e.preventDefault(); const q = $("q").value.trim(); if (q) check(q); });
+$("scanBtn").addEventListener("click", scan);
+document.addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) { $("q").value = b.dataset.s; check(b.dataset.s); window.scrollTo({top: 0, behavior: "smooth"}); } });
+drawRecent();
+let shown = "";
+const fromHash = () => { const h = location.hash.slice(1); if (h && h !== shown) { shown = h; $("q").value = h; check(h); } };
+window.addEventListener("hashchange", fromHash); fromHash();
+}
+</script>
+</body>
+</html>
