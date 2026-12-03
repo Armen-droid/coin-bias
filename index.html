@@ -18,6 +18,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 main{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 40px}
 h1{font:700 22px/1.1 "Inter Tight",sans-serif;margin:4px 0 12px}
+.idea{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 input,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
 input{flex:1 1 160px;text-transform:uppercase}
@@ -57,7 +58,7 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;f
 </head>
 <body>
 <main>
-<h1>Coin Bias</h1>
+<div class="top"><h1>Coin Bias</h1><a class="idea" href="https://docs.google.com/document/d/1tMM00yRXPWAAmcfLgIYdw1jiN47_QX1i40mxt0HpFEk/edit" target="_blank" rel="noopener">💡 Ideas</a></div>
 <form class="row" id="f"><input id="q" placeholder="Coin, e.g. EVAA" autocomplete="off" autocapitalize="characters" aria-label="Coin"><button class="pri">Check</button><button type="button" id="scanBtn">Scan pumped</button></form>
 <div class="chips" id="recent"></div>
 <div id="out"></div>
