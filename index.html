@@ -76,6 +76,7 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;f
 <li><b>Built from 5 facts:</b> funding, what top traders hold, how big the pump is, the volume spike, and whether a lower high has formed.</li>
 <li><b>How often it was right</b> (115 pumped coins it wasn't built from): at +40 or more, +10% came before −10% in 72% of cases. From −15 to −40, −10% came first in 56%. Below −40 it's not reliable yet.</li>
 <li><b>⚠ Squeeze:</b> price and open interest still rising, no lower high yet. A +25% spike within 3 days followed about 45% of the time, against about 30% without the flag.</li>
+<li><b>Every score shown is saved</b> to your journal and checked 3 days later, so the scoreboard shows how often it was really right.</li>
 <li>It tilts the odds; it is not a signal. The decision is yours.</li>
 </ul>
 </details>
@@ -83,10 +84,24 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;f
 <script>
 {
 const B = "https://fapi.binance.com", H = 3600000, PUMPED = Math.log(1.4);
+const SCORE_VER = "v1";  // bump whenever the score rules change (same as VERSION in bias.py)
+// Suggestion journal: every score shown is logged to the "Signals" tab of the Trading Journal sheet.
+// This token can only add rows there; it can't read the sheet or touch positions.
+const SIG_URL = "https://script.google.com/macros/s/AKfycby0mz_h9wed2O1QUidEbCGSyf4atucL8Tj6kstgELDTKrw2tj1BfLMkWnpL2FtrtFb5/exec", SIG_TOKEN = "ea7d4717e52299d2";
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const get = async p => { const r = await fetch(B + p); if (!r.ok) throw new Error(r.status + " " + p.split("?")[0]); return r.json(); };
 const ytime = ms => new Date(ms).toLocaleString("en-GB", {timeZone: "Asia/Yerevan", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"});
+const yfull = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Yerevan", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`; };
+function logSig(rs, source) {
+  if (!rs.length || SIG_URL.startsWith("__")) return;
+  const now = yfull(Date.now());
+  const rows = rs.map(r => [r.sym + "-" + r.at, yfull(r.at), r.sym.replace(/USDT$/, ""), r.sym, r.price, r.score,
+    band(r.score, r.pumped), r.squeeze ? "yes" : "", r.pumped, SCORE_VER, source, now]);
+  fetch(SIG_URL, {method: "POST", mode: "no-cors", headers: {"Content-Type": "text/plain"},
+    body: JSON.stringify({kind: "signal", token: SIG_TOKEN, rows})}).catch(() => {});
+}
 const fmtPx = p => p >= 100 ? p.toFixed(2) : p >= 1 ? p.toFixed(4) : p.toPrecision(4);
 const pct = (x, d = 0) => (x > 0 ? "+" : "") + (100 * x).toFixed(d) + "%";
 
@@ -193,7 +208,7 @@ async function check(q) {
     const s = await resolve(q), r = await analyze(s), short = s.replace(/USDT$/, "");
     recent = [short, ...recent.filter(x => x !== short)].slice(0, 8);
     try { localStorage.setItem("recent", JSON.stringify(recent)); } catch (e) {}
-    drawRecent(); $("out").innerHTML = card(r); shown = short.replace(/[^A-Za-z0-9]/g, ""); location.hash = shown;
+    drawRecent(); $("out").innerHTML = card(r); logSig([r], "check"); shown = short.replace(/[^A-Za-z0-9]/g, ""); location.hash = shown;
   } catch (e) { $("out").innerHTML = `<div class="card cardhead"><span class="err">${esc(e.message)}</span><button class="x" data-close="out" aria-label="Close">✕</button></div>`; }
 }
 async function pool(items, n, fn, tick) {
@@ -216,7 +231,7 @@ async function scan() {
     const cand = daily.filter(d => d[1] >= 1.35).map(d => d[0]);
     $("st").textContent = `Step 2 of 2: scoring ${cand.length} pumped coins…`; prog(0, 1);
     const rs = (await pool(cand, 5, s => { alive(); return analyze(s); }, prog)).filter(r => r.pumped).sort((a, b) => a.score - b.score);
-    alive();
+    alive(); logSig(rs, "scan");
     box.innerHTML = `<div class="card"><div class="cardhead"><div class="top" style="flex:1"><b>Pumped coins (${rs.length})</b><span class="mut">${esc(ytime(Date.now()))} Yerevan</span></div><button class="x" data-close="scan" aria-label="Close">✕</button></div>
     <p class="mut" style="margin:4px 0 8px">Sorted from most drop-leaning. Tap a coin for details.</p>
     <table><thead><tr><th>Coin</th><th class="n">Score</th><th>Bias</th><th class="n">From 7d low</th></tr></thead><tbody>${rs.map(r =>
