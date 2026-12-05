@@ -17,8 +17,14 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 main{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 40px}
-h1{font:700 22px/1.1 "Inter Tight",sans-serif;margin:4px 0 12px}
-.idea{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+h1{font:700 22px/1.1 "Inter Tight",sans-serif;margin:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 18px}
+.idea{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px 0 11px;border:1.5px solid color-mix(in srgb,var(--sq) 70%,var(--line));border-radius:99px;background:color-mix(in srgb,var(--sq) 10%,var(--card));color:var(--ink);text-decoration:none;font:600 14px/1 Inter,system-ui,sans-serif}
+.idea svg{width:17px;height:17px;flex:none;color:light-dark(#9a6700,#f2c45a)}
+.x{flex:none;min-height:36px;width:36px;padding:0;border-radius:99px;font-size:18px;line-height:1;color:var(--mut)}
+.x:hover{color:var(--ink)}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lst{margin:6px 0 0;padding-left:18px}.lst li{margin:4px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 input,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
 input{flex:1 1 160px;text-transform:uppercase}
@@ -58,14 +64,20 @@ details{margin-top:18px;font-size:14px;color:var(--mut)}summary{cursor:pointer;f
 </head>
 <body>
 <main>
-<div class="top"><h1>Coin Bias</h1><a class="idea" href="https://docs.google.com/document/d/1tMM00yRXPWAAmcfLgIYdw1jiN47_QX1i40mxt0HpFEk/edit" target="_blank" rel="noopener">💡 Ideas</a></div>
+<div class="head"><h1>Coin Bias</h1><a class="idea" href="https://docs.google.com/document/d/1tMM00yRXPWAAmcfLgIYdw1jiN47_QX1i40mxt0HpFEk/edit" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Ideas</a></div>
 <form class="row" id="f"><input id="q" placeholder="Coin, e.g. EVAA" autocomplete="off" autocapitalize="characters" aria-label="Coin"><button class="pri">Check</button><button type="button" id="scanBtn">Scan pumped</button></form>
 <div class="chips" id="recent"></div>
 <div id="out"></div>
 <div id="scan"></div>
 <details><summary>What the score means</summary>
-<p>−100 means the evidence favours a drop, 0 means no edge, +100 means it favours a rise. It only works on coins that have pumped (at least 1.4× their 7-day low); on other coins it shows n/a. It is built from funding, top traders' long share, the size of the run-up, the volume spike and whether a lower high has formed.</p>
-<p>Test on 115 pumped Binance perps (Nov–Dec 2026, coins not used to build the score): scores of +40 or more were followed by +10% before −10% in 72% of cases. Scores from −15 to −40 were followed by −10% first in 56%. Below −40 it is noisy. ⚠ Squeeze means the coin has no lower high yet and price and open interest both rose over 6h; a +25% wick within 3 days then followed 41–46% of the time, against 24–36% without the flag. It tilts the odds; it is not a signal. The decision is yours.</p>
+<ul class="lst">
+<li><b>The number</b> shows which way the evidence leans for the next 1–3 days. Minus favours a drop, plus favours a rise, near 0 means no edge.</li>
+<li><b>Only for pumped coins</b> (at least 1.4× their 7-day low). Other coins show n/a.</li>
+<li><b>Built from 5 facts:</b> funding, what top traders hold, how big the pump is, the volume spike, and whether a lower high has formed.</li>
+<li><b>How often it was right</b> (115 pumped coins it wasn't built from): at +40 or more, +10% came before −10% in 72% of cases. From −15 to −40, −10% came first in 56%. Below −40 it's not reliable yet.</li>
+<li><b>⚠ Squeeze:</b> price and open interest still rising, no lower high yet. A +25% spike within 3 days followed about 45% of the time, against about 30% without the flag.</li>
+<li>It tilts the odds; it is not a signal. The decision is yours.</li>
+</ul>
 </details>
 </main>
 <script>
@@ -85,10 +97,11 @@ function align(kl, oi, gls, tpos, fund) {
   const snap = (rows, key) => { const m = new Map((rows || []).map(r => [+r.timestamp, +r[key]])); return t.map(ti => m.has(ti + H) ? m.get(ti + H) : null); };
   o.oi = snap(oi, "sumOpenInterest"); o.gl = snap(gls, "longAccount"); o.tl = snap(tpos, "longAccount");
   const fr = (fund || []).map(f => [+f.fundingTime, +f.fundingRate]).sort((a, b) => a[0] - b[0]);
-  let j = -1; o.fund = t.map(ti => {
+  let j = -1; o.fiv = []; o.fund = t.map((ti, n) => {
     while (j + 1 < fr.length && fr[j + 1][0] <= ti + H) j++;
     if (j < 0) return null;
     let iv = j > 0 ? (fr[j][0] - fr[j - 1][0]) / H : 8; iv = Math.min(Math.max(Math.round(iv), 1), 8);
+    o.fiv[n] = iv;  // display only: funding interval in hours
     return fr[j][1] * 24 / iv * 365;
   });
   return o;
@@ -101,7 +114,7 @@ function features(o, i) {
   let pk = i - 120; for (let j = i - 120; j <= i; j++) if (h[j] > h[pk]) pk = j;
   f.ext = Math.log(c[i] / low7); f.dd = Math.log(c[i] / h[pk]); f.pk_age = i - pk;
   f.r6 = Math.log(c[i] / c[i - 6]); f.r24 = Math.log(c[i] / c[i - 24]);
-  f.oi6 = chg(o.oi, i, 6); f.oi24 = chg(o.oi, i, 24); f.fund = o.fund[i];
+  f.oi6 = chg(o.oi, i, 6); f.oi24 = chg(o.oi, i, 24); f.fund = o.fund[i]; f.fiv = o.fiv[i] || 8;
   f.gl = o.gl[i] == null ? null : o.gl[i] - .5; f.tl = o.tl[i] == null ? null : o.tl[i] - .5;
   const v24 = sum(o.qv, i - 23, i + 1), v7 = sum(o.qv, i - 167, i + 1) / 7;
   f.vol = v24 && v7 ? Math.log(v24 / v7) : null;
@@ -110,7 +123,9 @@ function features(o, i) {
   return f;
 }
 const SIG = [["fund", -1.386, .984, 1, .30], ["tl", -.014, .146, 1, .25], ["ext", .357, .947, -1, .20], ["vol", -1.323, 1.613, -1, .15], ["lh", 0, 1, -1, .10]];
-const text = (k, v) => ({fund: `funding ${pct(v)}/yr`, tl: `top traders ${(100 * (v + .5)).toFixed(0)}% long`, ext: `up ${Math.exp(v).toFixed(1)}x from 7-day low`,
+// funding as Binance shows it: rate per funding interval, e.g. -0.0350% / 4h
+const fundTxt = (rate, iv) => (rate > 0 ? "+" : "") + (100 * rate).toFixed(4) + "% / " + iv + "h";
+const text = (k, v, f) => ({fund: `funding ${fundTxt(v * f.fiv / (24 * 365), f.fiv)}`, tl: `top traders ${(100 * (v + .5)).toFixed(0)}% long`, ext: `up ${Math.exp(v).toFixed(1)}x from 7-day low`,
   vol: `24h volume ${Math.exp(v).toFixed(1)}x weekly avg`, lh: v ? "lower high formed" : "no lower high yet"})[k];
 function score(f) {
   let tot = 0, ws = 0; const parts = [];
@@ -118,7 +133,7 @@ function score(f) {
     const v = f[k]; if (v == null) continue;
     let s = Math.max(-1, Math.min(1, 2 * (v - lo) / (hi - lo) - 1)) * sg;
     if (k === "lh") s = v ? -1 : 0;
-    tot += w * s; ws += w; parts.push([w * s, text(k, v)]);
+    tot += w * s; ws += w; parts.push([w * s, text(k, v, f)]);
   }
   const sc = ws ? Math.round(100 * tot / ws) : 0, pumped = f.ext >= PUMPED;
   const squeeze = pumped && !f.lh && (f.r6 || 0) > 0 && (f.oi6 || 0) > 0;
@@ -144,11 +159,14 @@ async function analyze(s) {
   const now = Date.now(), ps = ["/fapi/v1/klines?symbol=" + s + "&interval=1h&limit=200",
     "/futures/data/openInterestHist?symbol=" + s + "&period=1h&limit=200", "/futures/data/globalLongShortAccountRatio?symbol=" + s + "&period=1h&limit=200",
     "/futures/data/topLongShortPositionRatio?symbol=" + s + "&period=1h&limit=200", "/fapi/v1/fundingRate?symbol=" + s + "&limit=100&startTime=" + (now - 10 * 86400000)];
-  let [kl, oi, gls, tpos, fund] = await Promise.all(ps.map(get));
+  const [[kl0, oi, gls, tpos, fund], prem] = await Promise.all([Promise.all(ps.map(get)), get("/fapi/v1/premiumIndex?symbol=" + s).catch(() => null)]);
+  let kl = kl0;
   if (kl.length && +kl[kl.length - 1][6] > now) kl = kl.slice(0, -1);
   const o = align(kl, oi, gls, tpos, fund), i = kl.length - 1, f = features(o, i);
   if (!f) throw new Error(s + ": listed less than 7 days ago, not enough history");
-  return {sym: s, price: o.c[i], at: o.t[i] + H, f, r24: f.r24, oi24: f.oi24, ...score(f)};
+  // current funding exactly as Binance's order screen shows it (live rate, this interval)
+  const fnow = prem && prem.lastFundingRate != null ? {rate: +prem.lastFundingRate, iv: o.fiv[o.fiv.length - 1] || 8, next: +prem.nextFundingTime} : null;
+  return {sym: s, price: o.c[i], at: o.t[i] + H, f, fnow, r24: f.r24, oi24: f.oi24, ...score(f)};
 }
 
 // ---- UI ----
@@ -156,13 +174,14 @@ const color = r => !r.pumped ? "var(--mut)" : r.score <= -15 ? "var(--dn)" : r.s
 function card(r) {
   const sc = r.pumped ? (r.score > 0 ? "+" : "") + r.score : "n/a", left = r.pumped ? 50 + r.score / 2 : 50;
   const li = a => a.length ? a.map(x => `<li>${esc(x)}</li>`).join("") : "<li>nothing notable</li>";
-  return `<div class="card"><div class="top"><span class="sym">${esc(r.sym.replace(/USDT$/, ""))}</span><span class="px">$${fmtPx(r.price)}</span></div>
+  const fu = r.fnow || (r.f.fund == null ? null : {rate: r.f.fund * r.f.fiv / (24 * 365), iv: r.f.fiv});
+  return `<div class="card"><div class="cardhead"><div class="top" style="flex:1"><span class="sym">${esc(r.sym.replace(/USDT$/, ""))}</span><span class="px">$${fmtPx(r.price)}</span></div><button class="x" data-close="out" aria-label="Close">✕</button></div>
   <div class="mut">Last closed 1h candle, ${esc(ytime(r.at))} Yerevan</div>
   <div class="score" style="color:${color(r)}">${sc}</div><div class="band">${band(r.score, r.pumped)}</div>
   <div class="gauge"><div class="needle" style="left:${left}%"></div></div><div class="scale"><span>−100 drop</span><span>0</span><span>rise +100</span></div>
   ${r.squeeze ? '<div class="sq">⚠ Squeeze risk: no lower high, price and OI rising</div>' : ""}
   <div class="facts"><div class="dn"><h3>For a drop</h3><ul>${li(r.down)}</ul></div><div class="up"><h3>For a rise</h3><ul>${li(r.up)}</ul></div></div>
-  <div class="stats"><div>24h<b>${pct(Math.exp(r.r24) - 1, 1)}</b></div><div>Funding/yr<b>${r.f.fund == null ? "–" : pct(r.f.fund)}</b></div><div>OI 24h<b>${r.oi24 == null ? "–" : pct(Math.exp(r.oi24) - 1, 1)}</b></div></div></div>`;
+  <div class="stats"><div>24h<b>${pct(Math.exp(r.r24) - 1, 1)}</b></div><div>Funding${fu ? " / " + fu.iv + "h" : ""}<b>${fu ? (fu.rate > 0 ? "+" : "") + (100 * fu.rate).toFixed(4) + "%" : "–"}</b></div><div>OI 24h<b>${r.oi24 == null ? "–" : pct(Math.exp(r.oi24) - 1, 1)}</b></div></div></div>`;
 }
 let recent = []; try { recent = JSON.parse(localStorage.getItem("recent") || "[]"); } catch (e) {}
 function drawRecent() {
@@ -175,7 +194,7 @@ async function check(q) {
     recent = [short, ...recent.filter(x => x !== short)].slice(0, 8);
     try { localStorage.setItem("recent", JSON.stringify(recent)); } catch (e) {}
     drawRecent(); $("out").innerHTML = card(r); shown = short.replace(/[^A-Za-z0-9]/g, ""); location.hash = shown;
-  } catch (e) { $("out").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  } catch (e) { $("out").innerHTML = `<div class="card cardhead"><span class="err">${esc(e.message)}</span><button class="x" data-close="out" aria-label="Close">✕</button></div>`; }
 }
 async function pool(items, n, fn, tick) {
   const res = []; let k = 0, done = 0;
@@ -183,29 +202,40 @@ async function pool(items, n, fn, tick) {
     try { res.push(await fn(it)); } catch (e) {} tick(++done, items.length); } }));
   return res;
 }
+let scanId = 0;  // bumps on close, so a scan still running can't redraw after you closed it
 async function scan() {
-  const box = $("scan");
-  box.innerHTML = '<div class="card"><div id="st">Step 1 of 2: finding pumped coins…</div><div class="bar"><i id="pb"></i></div></div>';
-  const prog = (a, b) => { $("pb").style.width = (100 * a / b) + "%"; };
+  const box = $("scan"), id = ++scanId;
+  box.innerHTML = '<div class="card"><div class="cardhead"><div id="st">Step 1 of 2: finding pumped coins…</div><button class="x" data-close="scan" aria-label="Stop and close">✕</button></div><div class="bar"><i id="pb"></i></div></div>';
+  const prog = (a, b) => { if (id === scanId && $("pb")) $("pb").style.width = (100 * a / b) + "%"; };
+  const alive = () => { if (id !== scanId) throw new Error("closed"); };
   try {
     const L = await symbols();
-    const daily = await pool(L, 10, async s => { const k = await get("/fapi/v1/klines?symbol=" + s + "&interval=1d&limit=8");
+    const daily = await pool(L, 10, async s => { alive(); const k = await get("/fapi/v1/klines?symbol=" + s + "&interval=1d&limit=8");
       return [s, +k[k.length - 1][4] / Math.min(...k.map(x => +x[3]))]; }, prog);
+    alive();
     const cand = daily.filter(d => d[1] >= 1.35).map(d => d[0]);
     $("st").textContent = `Step 2 of 2: scoring ${cand.length} pumped coins…`; prog(0, 1);
-    const rs = (await pool(cand, 5, analyze, prog)).filter(r => r.pumped).sort((a, b) => a.score - b.score);
-    box.innerHTML = `<div class="card"><div class="top"><b>Pumped coins (${rs.length})</b><span class="mut">${esc(ytime(Date.now()))} Yerevan</span></div>
+    const rs = (await pool(cand, 5, s => { alive(); return analyze(s); }, prog)).filter(r => r.pumped).sort((a, b) => a.score - b.score);
+    alive();
+    box.innerHTML = `<div class="card"><div class="cardhead"><div class="top" style="flex:1"><b>Pumped coins (${rs.length})</b><span class="mut">${esc(ytime(Date.now()))} Yerevan</span></div><button class="x" data-close="scan" aria-label="Close">✕</button></div>
     <p class="mut" style="margin:4px 0 8px">Sorted from most drop-leaning. Tap a coin for details.</p>
     <table><thead><tr><th>Coin</th><th class="n">Score</th><th>Bias</th><th class="n">From 7d low</th></tr></thead><tbody>${rs.map(r =>
       `<tr data-s="${esc(r.sym.replace(/USDT$/, ""))}"><td><b>${esc(r.sym.replace(/USDT$/, ""))}</b>${r.squeeze ? " ⚠" : ""}</td><td class="n" style="color:${color(r)};font-weight:700">${r.score > 0 ? "+" : ""}${r.score}</td><td>${band(r.score, true)}</td><td class="n">${Math.exp(r.f.ext).toFixed(1)}x</td></tr>`).join("")}</tbody></table></div>`;
-  } catch (e) { box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  } catch (e) { if (id === scanId) box.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+function closeBox(which) {
+  if (which === "scan") { scanId++; $("scan").innerHTML = ""; return; }
+  $("out").innerHTML = ""; $("q").value = ""; shown = "";
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 }
 $("f").addEventListener("submit", e => { e.preventDefault(); const q = $("q").value.trim(); if (q) check(q); });
 $("scanBtn").addEventListener("click", scan);
-document.addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (b) { $("q").value = b.dataset.s; check(b.dataset.s); window.scrollTo({top: 0, behavior: "smooth"}); } });
+document.addEventListener("click", e => { const c = e.target.closest("[data-close]"); if (c) { closeBox(c.dataset.close); return; }
+  const b = e.target.closest("[data-s]"); if (b) { $("q").value = b.dataset.s; check(b.dataset.s); window.scrollTo({top: 0, behavior: "smooth"}); } });
 drawRecent();
 let shown = "";
-const fromHash = () => { const h = location.hash.slice(1); if (h && h !== shown) { shown = h; $("q").value = h; check(h); } };
+// phone Back button: going back to no #coin closes the coin card
+const fromHash = () => { const h = location.hash.slice(1); if (h && h !== shown) { shown = h; $("q").value = h; check(h); } else if (!h && shown) closeBox("out"); };
 window.addEventListener("hashchange", fromHash); fromHash();
 }
 </script>
